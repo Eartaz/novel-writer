@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>閱讀</title>
+<style>
+:root{--bg:#fff;--ink:#222;--muted:#999;--line:#eee;--soft:#f6f6f6}
+@media (prefers-color-scheme:dark){:root{--bg:#1a1a1a;--ink:#ddd;--muted:#777;--line:#2c2c2c;--soft:#232323}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,"Microsoft JhengHei","PingFang TC",sans-serif}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--bg);padding:4px 10px}
+input,textarea{background:var(--bg);border:1px solid var(--line);padding:6px 8px;width:100%}
+.top{max-width:700px;margin:0 auto;padding:14px 20px;display:flex;gap:10px;align-items:center;color:var(--muted);font-size:13px;border-bottom:1px solid var(--line)}
+.top input{width:140px}
+.top .sp{flex:1}
+main{max-width:700px;margin:0 auto;padding:30px 20px 120px}
+h1{font-size:22px;font-weight:normal;text-align:center;margin:10px 0 30px}
+h2{font-size:15px;font-weight:normal;color:var(--muted);margin:30px 0 12px}
+.para{font-size:18px;line-height:2;margin:0 0 14px;cursor:pointer;white-space:pre-wrap;border-radius:2px}
+.para:hover{background:var(--soft)}
+.para.has{box-shadow:-3px 0 0 var(--ink)}
+.cmts{margin:-6px 0 16px 0;font-size:13px;color:var(--muted)}
+.cmt{padding:3px 0}
+.cmt b{color:var(--ink);font-weight:600}
+.cmt .del{border:none;padding:0 4px;color:var(--muted);font-size:12px}
+.box{margin:-6px 0 18px}
+.box .row{display:flex;gap:8px;margin-top:6px;justify-content:flex-end}
+.msg{color:var(--muted);text-align:center;margin-top:20vh;line-height:2}
+.general{margin-top:50px;border-top:1px solid var(--line);padding-top:20px}
+.general h2{margin-top:0}
+</style>
+</head>
+<body>
+<div class="top">
+  <span>點任何一段就能留下意見</span>
+  <span class="sp"></span>
+  <span>你的名字</span><input id="name" maxlength="40" placeholder="必填">
+</div>
+<main id="main"><div class="msg">載入中…</div></main>
+
+<script type="module">
+import { connect } from './fb.js';
+const $ = s => document.querySelector(s);
+const main = $('#main');
+const id = new URLSearchParams(location.search).get('s');
+const nameEl = $('#name');
+try { nameEl.value = localStorage.getItem('nw.readerName') || ''; } catch {}
+nameEl.addEventListener('input', () => { try { localStorage.setItem('nw.readerName', nameEl.value.trim()); } catch {} });
+
+let share = null, comments = [], me = null, openBox = null, F = null;
+
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+
+function render() {
+  if (!share) return;
+  const keep = openBox !== null && document.activeElement?.tagName === 'TEXTAREA' ? { para: openBox, val: document.activeElement.value } : null;
+  main.replaceChildren();
+  document.title = share.title || '閱讀';
+  main.append(el('h1', '', share.title || '（未命名）'));
+  const byPara = {};
+  comments.forEach(c => (byPara[c.para] ||= []).push(c));
+  let n = 0;
+  share.chapters.forEach(ch => {
+    if (ch.head) main.append(el('h2', '', ch.head));
+    ch.paras.forEach(p => {
+      const idx = n++;
+      const d = el('p', 'para' + (byPara[idx] ? ' has' : ''), p);
+      d.addEventListener('click', () => { openBox = openBox === idx ? null : idx; render(); });
+      main.append(d);
+      if (byPara[idx]) main.append(commentList(byPara[idx]));
+      if (openBox === idx) main.append(box(idx, p, keep?.para === idx ? keep.val : ''));
+    });
+  });
+  const g = el('div', 'general');
+  g.append(el('h2', '', '整體意見'));
+  const others = comments.filter(c => c.para < 0 || c.para >= n);
+  if (others.length) g.append(commentList(others));
+  g.append(box(-1, '', keep?.para === -1 ? keep.val : '', true));
+  main.append(g);
+  if (keep) { const t = main.querySelector('textarea[data-p="' + keep.para + '"]'); if (t) { t.focus(); t.selectionStart = t.value.length; } }
+}
+function commentList(list) {
+  const w = el('div', 'cmts');
+  list.sort((a, b) => (a.t?.seconds || 0) - (b.t?.seconds || 0)).forEach(c => {
+    const r = el('div', 'cmt');
+    r.append(el('b', '', (c.name || '某人') + '：'), document.createTextNode(c.text));
+    if (c.uid === me) { const x = el('button', 'del', '刪除'); x.onclick = e => { e.stopPropagation(); del(c.id); }; r.append(x); }
+    w.append(r);
+  });
+  return w;
+}
+function box(idx, paraText, val, always) {
+  const w = el('div', 'box');
+  const t = el('textarea'); t.rows = 3; t.placeholder = idx < 0 ? '寫下對整篇的想法…' : '對這段的意見…'; t.value = val; t.dataset.p = idx; t.maxLength = 2000;
+  const row = el('div', 'row');
+  const send = el('button', '', '送出');
+  send.onclick = () => post(idx, paraText, t, send);
+  if (!always) { const c = el('button', '', '取消'); c.onclick = () => { openBox = null; render(); }; row.append(c); }
+  t.addEventListener('focus', () => { if (always) openBox = -1; });
+  row.append(send); w.append(t, row);
+  if (!always) setTimeout(() => t.focus(), 0);
+  return w;
+}
+async function post(idx, paraText, t, btn) {
+  const text = t.value.trim(), name = nameEl.value.trim();
+  if (!text) return;
+  if (!name) { alert('請先在右上角填你的名字'); nameEl.focus(); return; }
+  btn.disabled = true;
+  try {
+    await F.fs.addDoc(F.fs.collection(F.db, 'shares', id, 'comments'), {
+      name, text, para: idx, snippet: paraText.replace(/^[\s　]+/, '').slice(0, 30), t: F.fs.serverTimestamp(), uid: me, done: false });
+    t.value = ''; openBox = null; render();
+  } catch (e) { alert('送出失敗：' + e.message); btn.disabled = false; }
+}
+async function del(cid) {
+  if (!confirm('刪除這則意見？')) return;
+  try { await F.fs.deleteDoc(F.fs.doc(F.db, 'shares', id, 'comments', cid)); } catch (e) { alert(e.message); }
+}
+
+(async () => {
+  if (!id) { main.innerHTML = '<div class="msg">連結不完整。</div>'; return; }
+  try { F = await connect(); } catch (e) { F = null; }
+  if (!F) { main.innerHTML = '<div class="msg">無法連線，請稍後再試。</div>'; return; }
+  me = F.uid;
+  F.fs.onSnapshot(F.fs.doc(F.db, 'shares', id), snap => {
+    if (!snap.exists()) { share = null; main.innerHTML = '<div class="msg">作者已經停止分享這份稿子。</div>'; return; }
+    share = snap.data(); render();
+  }, () => { main.innerHTML = '<div class="msg">找不到這份稿子，或作者已經停止分享。</div>'; });
+  F.fs.onSnapshot(F.fs.collection(F.db, 'shares', id, 'comments'), snap => {
+    comments = snap.docs.map(d => ({ id: d.id, ...d.data() })); render();
+  }, () => {});
+})();
+</script>
+</body>
+</html>
