@@ -1,0 +1,838 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>稿紙 · 文學獎小說寫作室</title>
+<style>
+:root{--bg:#fff;--ink:#222;--muted:#999;--line:#eee;--accent:#222;--ok:#222;--warn:#222;--side:#fff;--paper:#fff;--accent-soft:#f5f5f5}
+body.dark{--bg:#1a1a1a;--ink:#ddd;--muted:#777;--line:#2c2c2c;--accent:#ddd;--ok:#ddd;--warn:#ddd;--side:#1a1a1a;--paper:#1a1a1a;--accent-soft:#252525}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:system-ui,"Microsoft JhengHei","PingFang TC",sans-serif;font-size:14px;display:flex;flex-direction:column}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:none;background:none;padding:4px 6px;color:var(--muted)}
+button:hover{color:var(--ink)}
+button.primary{color:var(--ink)}
+input,select{background:var(--bg);border:1px solid var(--line);padding:4px 6px}
+
+header{display:flex;align-items:center;gap:4px;padding:6px 12px;border-bottom:1px solid var(--line)}
+header .brand{display:none}
+header select{border:none;padding:4px 2px}
+header .spacer{flex:1}
+#saveState{color:var(--muted);font-size:12px;margin-right:8px}
+
+main{flex:1;display:flex;min-height:0}
+aside{width:200px;border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+aside h3{display:none}
+.list{overflow:auto;padding:10px 0 0}
+.item{display:flex;align-items:center;gap:6px;padding:5px 14px;cursor:pointer;user-select:none;color:var(--muted)}
+.item:hover,.item.active{color:var(--ink)}
+.item .name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.item .cnt{font-size:11px;color:var(--muted)}
+.item .ops{display:none}
+.item:hover .ops{display:flex}
+.item .ops button{padding:0 3px;font-size:11px}
+.item.dragover{background:var(--accent-soft)}
+.side-actions{padding:4px 8px}
+.side-actions button{font-size:13px}
+.sidefoot{margin-top:auto;padding:12px 14px;font-size:12px;color:var(--muted);line-height:1.7}
+
+.meter{display:none}
+.total{color:var(--ink)}
+.total small{color:var(--muted)}
+.status{font-size:12px}
+.status.bad{color:var(--ink);font-weight:600}
+
+section.center{flex:1;display:flex;flex-direction:column;min-width:0;overflow:auto}
+.tabs{display:flex;gap:2px;padding:8px 20px 0;position:sticky;top:0;background:var(--bg);z-index:2}
+.tabs button.on{color:var(--ink)}
+.sheet{max-width:700px;width:100%;margin:10px auto 80px;padding:20px 24px}
+.sheet input.title{width:100%;border:none;background:transparent;font-size:22px;text-align:center;padding:4px;outline:none}
+.sheet input.chap{width:100%;border:none;background:transparent;font-size:14px;padding:6px 0;margin:10px 0;outline:none;color:var(--muted)}
+.sheet textarea{width:100%;border:none;outline:none;resize:none;background:transparent;font-size:var(--fs,18px);line-height:2;min-height:60vh;overflow:hidden}
+.sheet textarea.note{font-size:15px;line-height:1.8;min-height:50vh}
+.chapinfo{display:flex;justify-content:space-between;color:var(--muted);font-size:12px;margin-top:6px}
+.hint{color:var(--muted);font-size:12px;line-height:1.7}
+
+body.focus header, body.focus aside, body.focus .tabs{display:none}
+body.focus .sheet{margin-top:6vh}
+#focusExit{display:none;position:fixed;right:16px;top:12px;opacity:.4;z-index:5}
+#focusExit:hover{opacity:1}
+body.focus #focusExit{display:block}
+#focusCount{display:none;position:fixed;left:16px;bottom:12px;color:var(--muted);font-size:12px}
+body.focus #focusCount{display:block}
+
+dialog{border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:20px 22px;max-width:520px;width:92vw}
+dialog::backdrop{background:rgba(0,0,0,.2)}
+dialog h2{margin:0 0 12px;font-size:16px;font-weight:600}
+dialog button{border:1px solid var(--line);color:var(--ink);padding:4px 10px}
+.row{display:flex;align-items:center;gap:10px;margin:8px 0}
+.row label{width:110px;color:var(--muted);flex-shrink:0}
+.row input[type=number]{width:100px}
+.row input[type=text]{flex:1}
+.btns{display:flex;justify-content:flex-end;gap:8px;margin-top:16px;flex-wrap:wrap}
+.snap{display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--line)}
+.snap span{flex:1}
+.cmtpanel{width:260px;border-left:1px solid var(--line);border-right:none}
+.cmthead{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;font-size:13px}
+.cmt{padding:8px 14px;border-bottom:1px solid var(--line);font-size:13px;line-height:1.6}
+.cmt.done{opacity:.45}
+.cmt .snip{color:var(--muted);cursor:pointer;font-size:12px}
+.cmt .snip:hover{color:var(--ink)}
+.cmt .who{font-weight:600}
+.cmt .acts{display:flex;gap:4px;justify-content:flex-end}
+.cmt .acts button{font-size:12px;padding:0 4px;border:none}
+#shareLink{width:100%;margin:8px 0}
+.checks{padding-left:0;list-style:none}
+.checks li{margin:5px 0}
+.checks .y{color:var(--muted)} .checks .n{font-weight:600}
+
+/* ---------- 列印（投稿格式） ---------- */
+#printArea{display:none}
+@media print{
+  @page{size:A4;margin:2.54cm 2.54cm 2.2cm;
+    @bottom-center{content:counter(page);font-family:"PMingLiU","新細明體",serif;font-size:10pt}}
+  body{background:#fff;display:block}
+  header,main,dialog,#focusExit,#focusCount{display:none!important}
+  #printArea{display:block;color:#000;font-family:"PMingLiU","新細明體","MingLiU",serif;font-size:12pt}
+  #printArea p{margin:0;line-height:1.3;text-align:justify;font-weight:normal}
+  #printArea p.title{font-size:18pt;text-align:center}
+  #printArea p.head{text-align:left}
+  #printArea p.sep{text-align:center}
+}
+@media (max-width:760px){aside{display:none}.sheet{padding:28px 20px}}
+</style>
+</head>
+<body>
+<header>
+  <span class="brand">稿紙</span>
+  <select id="workSel" title="切換作品"></select>
+  <button id="btnNewWork" title="新增作品">＋</button>
+  <span class="spacer"></span>
+  <span id="saveState">已儲存</span>
+  <button id="btnShare" hidden>分享</button>
+  <button id="btnCmts" hidden>意見</button>
+  <button id="btnCheck">檢查</button>
+  <button id="btnExport" class="primary">匯出</button>
+  <button id="btnSnap" title="Ctrl+S">版本</button>
+  <button id="btnFocus" title="F11 / Ctrl+.">專注</button>
+  <button id="btnSettings">設定</button>
+</header>
+
+<main>
+  <aside>
+    <h3>章節／場景</h3>
+    <div class="list" id="chapList"></div>
+    <div class="side-actions"><button id="btnAddChap">＋ 章節</button></div>
+
+    <div class="sidefoot">
+      <div class="total"><span id="totalCount">0</span> <small>字（含標點）</small></div>
+      <div class="meter"><div class="fill" id="meterFill"></div><div class="minmark" id="minMark"></div></div>
+      <div class="status" id="limitStatus"></div>
+      <div class="hint" style="margin-top:8px">今日新增 <b id="todayCount">0</b> 字<span id="noPunct"></span></div>
+    </div>
+  </aside>
+
+  <section class="center">
+    <div class="tabs">
+      <button data-tab="text" class="on">正文</button>
+      <button data-tab="outline">大綱</button>
+      <button data-tab="chars">角色</button>
+      <button data-tab="notes">靈感筆記</button>
+    </div>
+
+    <div class="sheet" id="pane-text">
+      <input class="title" id="workTitle" placeholder="標題">
+      <input class="chap" id="chapTitle" placeholder="章節名稱（只給自己看）">
+      <textarea id="editor" placeholder="開始寫"></textarea>
+      <div class="chapinfo"><span id="chapCount">本章 0 字</span><span id="cursorInfo"></span></div>
+    </div>
+    <div class="sheet" id="pane-outline" hidden>
+      <div class="hint">故事大綱、結構、想表達的主題。不會被匯出到投稿稿件。</div>
+      <textarea class="note" id="outline" placeholder="起：&#10;承：&#10;轉：&#10;合：&#10;&#10;主題："></textarea>
+    </div>
+    <div class="sheet" id="pane-chars" hidden>
+      <div class="hint">角色設定。不會被匯出到投稿稿件。</div>
+      <textarea class="note" id="chars" placeholder="名字／年紀／外貌／想要什麼／害怕什麼／說話方式……"></textarea>
+    </div>
+    <div class="sheet" id="pane-notes" hidden>
+      <div class="hint">隨手記下的句子、意象、資料。不會被匯出到投稿稿件。</div>
+      <textarea class="note" id="notes" placeholder=""></textarea>
+    </div>
+  </section>
+
+  <aside id="cmtPanel" class="cmtpanel" hidden>
+    <div class="cmthead"><span>朋友的意見</span><label class="hint"><input type="checkbox" id="showDone"> 顯示已處理</label></div>
+    <div id="cmtList" class="list"></div>
+  </aside>
+</main>
+
+<button id="focusExit">離開專注（Esc）</button>
+<div id="focusCount"></div>
+<div id="printArea"></div>
+
+<!-- 設定 -->
+<dialog id="dlgSettings">
+  <h2>設定</h2>
+  <div class="row"><label>字數下限</label><input type="number" id="setMin" min="0" step="500"> <span class="hint">0 = 不限</span></div>
+  <div class="row"><label>字數上限</label><input type="number" id="setMax" min="0" step="500"> <span class="hint">0 = 不限</span></div>
+  <div class="hint">預設為第五十五屆鳳凰樹文學獎現代小說組：5,000–15,000 字。字數計算：所有非空白字元（含標點），不含標題與章節名稱。</div>
+  <div class="row"><label>截稿日</label><input type="date" id="setDeadline"> <span class="hint">當天中午 12 點截止</span></div>
+  <div class="row"><label>每日目標字數</label><input type="number" id="setDaily" min="0" step="100"></div>
+  <div class="row"><label>本名／筆名</label><input type="text" id="setNames" placeholder="用逗號分隔，投稿檢查會找出稿件裡有沒有出現"></div>
+  <div class="row"><label>換段自動縮排</label><input type="checkbox" id="setIndent"></div>
+  <div class="row"><label>編輯字級</label><input type="number" id="setFont" min="14" max="28"> px</div>
+  <div class="row"><label>深色模式</label><input type="checkbox" id="setDark"></div>
+  <hr style="border:none;border-top:1px solid var(--line);margin:16px 0">
+  <div class="row"><label>備份</label>
+    <button id="btnBackup">下載全部備份 (.json)</button>
+    <button id="btnRestore">從備份還原</button>
+  </div>
+  <div class="row"><label>同步存到電腦</label>
+    <button id="btnLinkFile">選擇一個檔案自動存</button><span class="hint" id="linkedName"></span>
+  </div>
+  <div class="hint">所有內容只存在這台電腦的瀏覽器裡，不會上傳到任何地方。建議偶爾下載備份，或用「同步存到電腦」讓它每次儲存時也寫一份到你的資料夾。</div>
+  <div class="btns">
+    <button id="btnDelWork" style="margin-right:auto;color:var(--accent)">刪除這部作品</button>
+    <button class="primary" id="btnSettingsOk">完成</button>
+  </div>
+</dialog>
+
+<!-- 匯出 -->
+<dialog id="dlgExport">
+  <h2>匯出稿件</h2>
+  <div class="row"><label>章節分隔</label>
+    <select id="expChap"><option value="num">國字副標題 一、二、三（靠左）</option><option value="star">只用「＊」分隔</option><option value="none">不分隔，直接接續</option></select></div>
+  <div class="row"><label>段首縮排</label><input type="checkbox" id="expIndent" checked> <span class="hint">每段開頭兩個全形空格</span></div>
+  <div class="row"><label>段落間空行</label><input type="checkbox" id="expBlank" checked></div>
+  <div class="hint">已依第五十五屆鳳凰樹文學獎現代小說組格式：全文新細明體、不加粗、標題 18 號置中、內文 12 號、單行行距、段落間距 0、副標題用國字靠左、頁尾頁碼。<br>
+  投稿需要 Word 和 PDF 各一份，檔名都是「作品名稱」。PDF 最保險的做法：用 Word 打開匯出的 .docx，再「另存為 PDF」，兩份就會一模一樣。</div>
+  <div class="btns">
+    <button id="expTxt">純文字 .txt</button>
+    <button id="expPrint">列印／存成 PDF</button>
+    <button class="primary" id="expDoc">Word .docx</button>
+    <button id="expClose">關閉</button>
+  </div>
+</dialog>
+
+<!-- 版本 -->
+<dialog id="dlgSnap">
+  <h2>版本紀錄</h2>
+  <div class="hint">每天第一次開啟會自動存一個版本；也可以按 Ctrl+S 手動存。最多保留 30 個。</div>
+  <div class="btns" style="justify-content:flex-start"><button class="primary" id="btnSnapNow">現在存一個版本</button></div>
+  <div id="snapList" style="max-height:50vh;overflow:auto;margin-top:10px"></div>
+  <div class="btns"><button id="snapClose">關閉</button></div>
+</dialog>
+
+<!-- 投稿檢查 -->
+<dialog id="dlgCheck">
+  <h2>投稿前檢查</h2>
+  <ul class="checks" id="checkList"></ul>
+  <div class="hint">依第五十五屆鳳凰樹文學獎徵文辦法（現代小說組）。送出前請再對一次官方簡章。</div>
+  <div class="btns"><button id="checkClose">關閉</button></div>
+</dialog>
+
+<!-- 分享 -->
+<dialog id="dlgShare">
+  <h2>分享給朋友</h2>
+  <div id="shareBody"></div>
+  <div class="btns"><button id="shareClose">關閉</button></div>
+</dialog>
+
+<input type="file" id="fileRestore" accept=".json,application/json" hidden>
+
+<script>
+(() => {
+'use strict';
+const $ = s => document.querySelector(s);
+const KEY = 'novelWriter.v1';
+const uid = () => Math.random().toString(36).slice(2, 10);
+const today = () => new Date().toLocaleDateString('sv-SE');
+
+// ---------- 資料 ----------
+function newWork(title = '') {
+  return { id: uid(), title, chapters: [{ id: uid(), title: '', text: '' }],
+           outline: '', chars: '', notes: '', snapshots: [], daily: {}, created: Date.now(), updated: Date.now() };
+}
+function defaults() {
+  const w = newWork();
+  return { works: [w], current: w.id, cur: {}, settings: {
+    min: 5000, max: 15000, deadline: '2027-03-07', dailyGoal: 300, names: '', indent: true, font: 18, dark: false, preset55: true } };
+}
+let state;
+try { state = JSON.parse(localStorage.getItem(KEY)) || defaults(); } catch { state = defaults(); }
+state.settings = Object.assign(defaults().settings, state.settings || {});
+if (state.settings.preset55 !== true) { // 舊資料：套用第 55 屆規定
+  const s = state.settings; if (!s.min && !s.max) { s.min = 5000; s.max = 15000; } if (!s.deadline) s.deadline = '2027-03-07'; s.preset55 = true;
+}
+state.cur = state.cur || {};
+if (!state.works?.length) state = defaults();
+
+const work = () => state.works.find(w => w.id === state.current) || state.works[0];
+const chapter = () => { const w = work(); return w.chapters.find(c => c.id === state.cur[w.id]) || w.chapters[0]; };
+
+// ---------- 字數 ----------
+const countAll = s => (s.match(/\S/gu) || []).length;
+const countNoPunct = s => (s.match(/[\p{L}\p{N}]/gu) || []).length;
+const workText = w => w.chapters.map(c => c.text).join('\n');
+
+// ---------- 儲存 ----------
+let saveTimer, fileHandle = null;
+function markDirty() {
+  work().updated = Date.now();
+  $('#saveState').textContent = '儲存中…';
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(save, 500);
+}
+function save() {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(state));
+    $('#saveState').textContent = '已儲存 ' + new Date().toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' });
+  } catch (e) {
+    $('#saveState').textContent = '⚠ 儲存失敗';
+    alert('瀏覽器儲存空間不足，請先下載備份，再刪除一些舊版本。');
+  }
+  if (fileHandle) writeLinkedFile();
+  document.dispatchEvent(new Event('nw-saved'));
+}
+async function writeLinkedFile() {
+  try { const w = await fileHandle.createWritable(); await w.write(JSON.stringify(state, null, 1)); await w.close(); }
+  catch { $('#linkedName').textContent = '（同步失敗，請重新選擇檔案）'; fileHandle = null; }
+}
+window.addEventListener('beforeunload', save);
+
+// ---------- 版本 ----------
+function snapshot(label) {
+  const w = work();
+  w.snapshots.unshift({ t: Date.now(), label, title: w.title,
+    chapters: JSON.parse(JSON.stringify(w.chapters)), count: countAll(workText(w)) });
+  w.snapshots = w.snapshots.slice(0, 30);
+  save();
+}
+function autoDailySnapshot() {
+  const w = work();
+  if (!countAll(workText(w))) return;
+  const last = w.snapshots[0];
+  if (!last || new Date(last.t).toLocaleDateString('sv-SE') !== today()) snapshot('每日自動');
+}
+
+// ---------- 今日字數 ----------
+function trackDaily() {
+  const w = work(), d = today(), n = countAll(workText(w));
+  if (!w.daily[d]) w.daily[d] = { start: n };
+  w.daily[d].end = n;
+  const keys = Object.keys(w.daily).sort(); if (keys.length > 60) delete w.daily[keys[0]];
+}
+
+// ---------- 畫面 ----------
+function renderWorks() {
+  $('#workSel').innerHTML = state.works.map(w =>
+    `<option value="${w.id}" ${w.id === state.current ? 'selected' : ''}>${esc(w.title || '未命名作品')}</option>`).join('');
+}
+function renderChapters() {
+  const w = work(), cur = chapter();
+  $('#chapList').innerHTML = w.chapters.map((c, i) => `
+    <div class="item ${c.id === cur.id ? 'active' : ''}" data-id="${c.id}" draggable="true">
+      <span class="name">${esc(c.title || (w.chapters.length === 1 ? '正文' : '第 ' + (i + 1) + ' 節'))}</span>
+      <span class="cnt">${countAll(c.text)}</span>
+      <span class="ops"><button data-op="up" title="上移">↑</button><button data-op="del" title="刪除">✕</button></span>
+    </div>`).join('');
+}
+function renderEditor() {
+  const w = work(), c = chapter();
+  $('#workTitle').value = w.title;
+  $('#chapTitle').value = c.title;
+  $('#editor').value = c.text;
+  $('#outline').value = w.outline; $('#chars').value = w.chars; $('#notes').value = w.notes;
+  autosize();
+}
+function renderStats() {
+  const w = work(), s = state.settings, txt = workText(w), n = countAll(txt);
+  $('#totalCount').textContent = n.toLocaleString();
+  $('#noPunct').textContent = `　·　不含標點 ${countNoPunct(txt).toLocaleString()}`;
+  $('#chapCount').textContent = `本章 ${countAll(chapter().text).toLocaleString()} 字`;
+  const d = w.daily[today()]; const t = d ? Math.max(0, d.end - d.start) : 0;
+  $('#todayCount').textContent = t + (s.dailyGoal ? ` / ${s.dailyGoal}` : '');
+  const top = s.max || s.min || 0;
+  $('#meterFill').style.width = top ? Math.min(100, n / top * 100) + '%' : '0';
+  $('#minMark').style.display = s.min && s.max ? 'block' : 'none';
+  if (s.min && s.max) $('#minMark').style.left = (s.min / s.max * 100) + '%';
+  const st = $('#limitStatus'); let msg = '', cls = 'ok';
+  if (s.max && n > s.max) { msg = `超過上限 ${(n - s.max).toLocaleString()} 字`; cls = 'bad'; $('#meterFill').style.background = 'var(--accent)'; }
+  else if (s.min && n < s.min) { msg = `距下限還差 ${(s.min - n).toLocaleString()} 字`; cls = 'warn'; $('#meterFill').style.background = 'var(--warn)'; }
+  else if (s.min || s.max) { msg = '字數符合規定' + (s.max ? `（還可寫 ${(s.max - n).toLocaleString()} 字）` : ''); $('#meterFill').style.background = 'var(--ok)'; }
+  else msg = '在設定裡填入字數上下限';
+  if (s.deadline) {
+    const days = Math.ceil((new Date(s.deadline + 'T12:00') - new Date()) / 864e5);
+    msg += days >= 0 ? `<br>距截稿 ${days} 天` : '<br>已過截稿日';
+    if (days > 0 && s.min && n < s.min) msg += `，每天約需 ${Math.ceil((s.min - n) / days)} 字`;
+  }
+  st.className = 'status ' + cls; st.innerHTML = msg;
+  $('#focusCount').textContent = `${n.toLocaleString()} 字` + (s.max ? ` / ${s.max.toLocaleString()}` : '');
+  document.title = (w.title || '未命名') + ' · 稿紙';
+}
+function applySettings() {
+  const s = state.settings;
+  document.body.classList.toggle('dark', !!s.dark);
+  document.documentElement.style.setProperty('--fs', s.font + 'px');
+}
+function renderAll() { applySettings(); renderWorks(); renderChapters(); renderEditor(); renderStats(); }
+function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function autosize() {
+  document.querySelectorAll('.sheet textarea').forEach(t => { t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; });
+}
+
+// ---------- 編輯事件 ----------
+const ed = $('#editor');
+let composing = false;
+ed.addEventListener('compositionstart', () => composing = true);
+ed.addEventListener('compositionend', () => composing = false);
+ed.addEventListener('input', () => {
+  chapter().text = ed.value; trackDaily(); autosize(); renderStats(); updateChapCount(); markDirty();
+});
+ed.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey && !composing && !e.isComposing && state.settings.indent) {
+    e.preventDefault();
+    const { selectionStart: a, selectionEnd: b, value: v } = ed;
+    const ins = '\n　　';
+    ed.setRangeText(ins, a, b, 'end');
+    ed.dispatchEvent(new Event('input'));
+  }
+});
+ed.addEventListener('focus', () => {
+  if (state.settings.indent && ed.value === '') { ed.value = '　　'; ed.dispatchEvent(new Event('input')); }
+});
+ed.addEventListener('keyup', cursorInfo); ed.addEventListener('click', cursorInfo);
+function cursorInfo() {
+  const before = ed.value.slice(0, ed.selectionStart);
+  const sel = ed.value.slice(ed.selectionStart, ed.selectionEnd);
+  $('#cursorInfo').textContent = sel ? `已選取 ${countAll(sel)} 字` : `第 ${countAll(before).toLocaleString()} 字處`;
+}
+function updateChapCount() {
+  const el = document.querySelector(`.item[data-id="${chapter().id}"] .cnt`);
+  if (el) el.textContent = countAll(chapter().text);
+}
+$('#workTitle').addEventListener('input', e => { work().title = e.target.value; renderWorks(); renderStats(); markDirty(); });
+$('#chapTitle').addEventListener('input', e => { chapter().title = e.target.value; renderChapters(); markDirty(); });
+['outline', 'chars', 'notes'].forEach(k => $('#' + k).addEventListener('input', e => { work()[k] = e.target.value; autosize(); markDirty(); }));
+
+// 分頁
+document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b));
+  ['text', 'outline', 'chars', 'notes'].forEach(t => $('#pane-' + t).hidden = t !== b.dataset.tab);
+  autosize();
+}));
+
+// 章節
+$('#btnAddChap').addEventListener('click', () => {
+  const w = work(), c = { id: uid(), title: '', text: '' };
+  const i = w.chapters.indexOf(chapter());
+  w.chapters.splice(i + 1, 0, c); state.cur[w.id] = c.id;
+  renderChapters(); renderEditor(); markDirty(); $('#chapTitle').focus();
+});
+$('#chapList').addEventListener('click', e => {
+  const it = e.target.closest('.item'); if (!it) return;
+  const w = work(), i = w.chapters.findIndex(c => c.id === it.dataset.id), op = e.target.dataset.op;
+  if (op === 'del') {
+    if (w.chapters.length === 1) return alert('至少要保留一個章節。');
+    const c = w.chapters[i];
+    if (countAll(c.text) && !confirm(`確定刪除「${c.title || '這一節'}」？（${countAll(c.text)} 字）\n刪除前會自動存一個版本，可以從「版本」找回。`)) return;
+    if (countAll(c.text)) snapshot('刪除章節前');
+    w.chapters.splice(i, 1);
+    if (state.cur[w.id] === c.id) state.cur[w.id] = w.chapters[Math.max(0, i - 1)].id;
+  } else if (op === 'up') {
+    if (i > 0) [w.chapters[i - 1], w.chapters[i]] = [w.chapters[i], w.chapters[i - 1]];
+  } else {
+    state.cur[w.id] = it.dataset.id;
+  }
+  renderChapters(); renderEditor(); renderStats(); markDirty();
+});
+let dragId = null;
+$('#chapList').addEventListener('dragstart', e => { dragId = e.target.closest('.item')?.dataset.id; });
+$('#chapList').addEventListener('dragover', e => { e.preventDefault(); const it = e.target.closest('.item');
+  document.querySelectorAll('.item').forEach(x => x.classList.toggle('dragover', x === it)); });
+$('#chapList').addEventListener('drop', e => {
+  e.preventDefault(); const it = e.target.closest('.item'); if (!it || !dragId) return;
+  const w = work(), from = w.chapters.findIndex(c => c.id === dragId), to = w.chapters.findIndex(c => c.id === it.dataset.id);
+  const [c] = w.chapters.splice(from, 1); w.chapters.splice(to, 0, c);
+  dragId = null; renderChapters(); markDirty();
+});
+
+// 作品
+$('#workSel').addEventListener('change', e => { state.current = e.target.value; renderAll(); autoDailySnapshot(); markDirty(); });
+$('#btnNewWork').addEventListener('click', () => {
+  const t = prompt('新作品的標題（之後可以改）：', ''); if (t === null) return;
+  const w = newWork(t); state.works.push(w); state.current = w.id; renderAll(); markDirty();
+});
+
+// ---------- 設定 ----------
+const dS = $('#dlgSettings');
+$('#btnSettings').addEventListener('click', () => {
+  const s = state.settings;
+  $('#setMin').value = s.min; $('#setMax').value = s.max; $('#setDeadline').value = s.deadline;
+  $('#setDaily').value = s.dailyGoal; $('#setNames').value = s.names; $('#setIndent').checked = s.indent;
+  $('#setFont').value = s.font; $('#setDark').checked = s.dark;
+  dS.showModal();
+});
+$('#btnSettingsOk').addEventListener('click', () => {
+  const s = state.settings;
+  s.min = +$('#setMin').value || 0; s.max = +$('#setMax').value || 0; s.deadline = $('#setDeadline').value;
+  s.dailyGoal = +$('#setDaily').value || 0; s.names = $('#setNames').value.trim(); s.indent = $('#setIndent').checked;
+  s.font = Math.min(28, Math.max(14, +$('#setFont').value || 18)); s.dark = $('#setDark').checked;
+  dS.close(); applySettings(); autosize(); renderStats(); markDirty();
+});
+$('#btnDelWork').addEventListener('click', () => {
+  const w = work();
+  if (!confirm(`確定要刪除整部作品「${w.title || '未命名'}」？這無法復原（建議先下載備份）。`)) return;
+  state.works = state.works.filter(x => x !== w);
+  if (!state.works.length) state.works.push(newWork());
+  state.current = state.works[0].id; dS.close(); renderAll(); save();
+});
+$('#btnBackup').addEventListener('click', () =>
+  download(`稿紙備份_${today()}.json`, JSON.stringify(state, null, 1), 'application/json'));
+$('#btnRestore').addEventListener('click', () => $('#fileRestore').click());
+$('#fileRestore').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    const data = JSON.parse(await f.text());
+    if (!data.works) throw 0;
+    if (!confirm(`要用這份備份（${data.works.length} 部作品）取代目前的內容嗎？目前內容會先自動下載一份備份。`)) return;
+    download(`稿紙_還原前備份_${today()}.json`, JSON.stringify(state), 'application/json');
+    state = data; state.settings = Object.assign(defaults().settings, state.settings || {}); state.cur = state.cur || {};
+    dS.close(); renderAll(); save();
+  } catch { alert('這不是有效的備份檔。'); }
+  e.target.value = '';
+});
+$('#btnLinkFile').addEventListener('click', async () => {
+  if (!window.showSaveFilePicker) return alert('這個瀏覽器不支援，請用 Chrome 或 Edge。');
+  try {
+    fileHandle = await showSaveFilePicker({ suggestedName: '我的小說_稿紙.json', types: [{ description: 'JSON', accept: { 'application/json': ['.json'] } }] });
+    $('#linkedName').textContent = '→ ' + fileHandle.name + '（這次開啟期間有效）';
+    writeLinkedFile();
+  } catch {}
+});
+
+// ---------- 版本 ----------
+const dSn = $('#dlgSnap');
+function renderSnaps() {
+  const w = work();
+  $('#snapList').innerHTML = w.snapshots.length ? w.snapshots.map((s, i) => `
+    <div class="snap"><span>${new Date(s.t).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+      · ${s.count.toLocaleString()} 字 <span class="hint">${esc(s.label || '')}</span></span>
+      <button data-i="${i}" data-op="view">預覽</button><button data-i="${i}" data-op="restore">還原</button></div>`).join('')
+    : '<div class="hint">還沒有版本。</div>';
+}
+$('#btnSnap').addEventListener('click', () => { renderSnaps(); dSn.showModal(); });
+$('#btnSnapNow').addEventListener('click', () => { snapshot('手動'); renderSnaps(); });
+$('#snapClose').addEventListener('click', () => dSn.close());
+$('#snapList').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const w = work(), s = w.snapshots[+b.dataset.i];
+  if (b.dataset.op === 'view') {
+    const win = window.open('', '_blank');
+    win.document.write(`<meta charset="utf-8"><title>版本預覽</title><body style="max-width:720px;margin:40px auto;font-family:serif;line-height:2;white-space:pre-wrap;font-size:17px"><h2 style="text-align:center">${esc(s.title)}</h2>${s.chapters.map(c => (c.title ? `<h3>${esc(c.title)}</h3>` : '') + esc(c.text)).join('\n\n')}</body>`);
+  } else if (confirm('還原到這個版本？目前內容會先自動存成一個版本。')) {
+    snapshot('還原前');
+    w.chapters = JSON.parse(JSON.stringify(s.chapters)); w.title = s.title; state.cur[w.id] = w.chapters[0].id;
+    dSn.close(); renderAll(); markDirty();
+  }
+});
+
+// ---------- 匯出 ----------
+const dE = $('#dlgExport');
+$('#btnExport').addEventListener('click', () => dE.showModal());
+$('#expClose').addEventListener('click', () => dE.close());
+function paragraphs(text, indent) {
+  return text.split('\n').map(l => l.replace(/\s+$/, '')).filter((l, i, a) => l.trim() || false)
+    .map(l => indent ? '　　' + l.replace(/^[\s　]+/, '') : l);
+}
+function manuscript() {
+  const w = work(), mode = $('#expChap').value, indent = $('#expIndent').checked;
+  const chs = w.chapters.filter(c => c.text.trim());
+  const blocks = chs.map((c, i) => ({
+    head: chs.length < 2 ? '' : mode === 'num' ? zhNum(i + 1) : mode === 'star' && i > 0 ? '＊' : '', paras: paragraphs(c.text, indent) }));
+  return { title: w.title.trim() || '未命名', blocks, blank: $('#expBlank').checked };
+}
+$('#expTxt').addEventListener('click', () => {
+  const m = manuscript(), sep = m.blank ? '\n\n' : '\n';
+  const body = m.blocks.map(b => (b.head ? b.head + '\n\n' : '') + b.paras.join(sep)).join('\n\n');
+  download(`${m.title}.txt`, m.title + '\n\n' + body + '\n', 'text/plain');
+});
+function zhNum(n) {
+  const d = '〇一二三四五六七八九';
+  if (n < 10) return d[n];
+  if (n < 20) return '十' + (n % 10 ? d[n % 10] : '');
+  return d[Math.floor(n / 10)] + '十' + (n % 10 ? d[n % 10] : '');
+}
+// 依序產生：{type:'title'|'head'|'sep'|'p'|'blank', text}
+function lines(m) {
+  const out = [{ type: 'title', text: m.title }, { type: 'blank' }];
+  m.blocks.forEach((b, bi) => {
+    if (b.head) { if (bi > 0) out.push({ type: 'blank' }); out.push({ type: b.head === '＊' ? 'sep' : 'head', text: b.head }); out.push({ type: 'blank' }); }
+    else if (bi > 0) out.push({ type: 'blank' });
+    b.paras.forEach((p, i) => { if (i && m.blank) out.push({ type: 'blank' }); out.push({ type: 'p', text: p }); });
+  });
+  return out;
+}
+function manuscriptHTML(m) {
+  return lines(m).map(l => l.type === 'blank' ? '<p class="blank">&nbsp;</p>'
+    : `<p class="${l.type}">${esc(l.text)}</p>`).join('');
+}
+
+// ---------- .docx（不需外部套件） ----------
+const CRC = (() => { const t = []; for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(u8) { let c = 0xFFFFFFFF; for (let i = 0; i < u8.length; i++) c = CRC[(c ^ u8[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function zip(files) { // [{name, data:string}]，不壓縮
+  const enc = new TextEncoder(), parts = [], central = []; let offset = 0;
+  for (const f of files) {
+    const name = enc.encode(f.name), data = enc.encode(f.data), crc = crc32(data);
+    const h = new DataView(new ArrayBuffer(30));
+    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, 0, true);
+    h.setUint16(10, 0, true); h.setUint16(12, 0x21, true); h.setUint32(14, crc, true);
+    h.setUint32(18, data.length, true); h.setUint32(22, data.length, true); h.setUint16(26, name.length, true); h.setUint16(28, 0, true);
+    parts.push(new Uint8Array(h.buffer), name, data);
+    const c = new DataView(new ArrayBuffer(46));
+    c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true);
+    c.setUint16(10, 0, true); c.setUint16(12, 0, true); c.setUint16(14, 0x21, true); c.setUint32(16, crc, true);
+    c.setUint32(20, data.length, true); c.setUint32(24, data.length, true); c.setUint16(28, name.length, true);
+    c.setUint32(42, offset, true);
+    central.push(new Uint8Array(c.buffer), name);
+    offset += 30 + name.length + data.length;
+  }
+  const cSize = central.reduce((s, a) => s + a.length, 0);
+  const e = new DataView(new ArrayBuffer(22));
+  e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true);
+  e.setUint32(12, cSize, true); e.setUint32(16, offset, true);
+  return new Blob([...parts, ...central, new Uint8Array(e.buffer)], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+}
+function xesc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, ''); }
+function buildDocx(m) {
+  const font = '<w:rFonts w:ascii="PMingLiU" w:hAnsi="PMingLiU" w:eastAsia="新細明體" w:cs="PMingLiU"/>';
+  const para = (text, { size = 24, jc = 'both' } = {}) =>
+    `<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/><w:jc w:val="${jc}"/></w:pPr>` +
+    (text ? `<w:r><w:rPr>${font}<w:sz w:val="${size}"/><w:szCs w:val="${size}"/></w:rPr><w:t xml:space="preserve">${xesc(text)}</w:t></w:r>` : '') + '</w:p>';
+  const body = lines(m).map(l =>
+    l.type === 'title' ? para(l.text, { size: 36, jc: 'center' }) :
+    l.type === 'head' ? para(l.text, { jc: 'left' }) :
+    l.type === 'sep' ? para(l.text, { jc: 'center' }) :
+    l.type === 'blank' ? para('') : para(l.text)).join('');
+  const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
+  const doc = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ${W}><w:body>${body}
+<w:sectPr><w:footerReference w:type="default" r:id="rIdF"/><w:pgSz w:w="11906" w:h="16838"/>
+<w:pgMar w:top="1440" w:right="1800" w:bottom="1440" w:left="1800" w:header="851" w:footer="992" w:gutter="0"/></w:sectPr></w:body></w:document>`;
+  const footer = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:ftr ${W}><w:p><w:pPr><w:jc w:val="center"/></w:pPr>
+<w:r><w:rPr>${font}<w:sz w:val="20"/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr>${font}<w:sz w:val="20"/></w:rPr><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r>
+<w:r><w:rPr>${font}<w:sz w:val="20"/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr>${font}<w:sz w:val="20"/></w:rPr><w:t>1</w:t></w:r><w:r><w:rPr>${font}<w:sz w:val="20"/></w:rPr><w:fldChar w:fldCharType="end"/></w:r></w:p></w:ftr>`;
+  const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles ${W}><w:docDefaults><w:rPrDefault><w:rPr>${font}<w:sz w:val="24"/><w:szCs w:val="24"/><w:lang w:val="en-US" w:eastAsia="zh-TW"/></w:rPr></w:rPrDefault>
+<w:pPrDefault><w:pPr><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>
+<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style></w:styles>`;
+  return zip([
+    { name: '[Content_Types].xml', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/></Types>` },
+    { name: '_rels/.rels', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>` },
+    { name: 'word/_rels/document.xml.rels', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdS" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rIdF" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/></Relationships>` },
+    { name: 'word/document.xml', data: doc },
+    { name: 'word/styles.xml', data: styles },
+    { name: 'word/footer1.xml', data: footer },
+  ]);
+}
+$('#expDoc').addEventListener('click', () => {
+  const m = manuscript();
+  downloadBlob(`${m.title}.docx`, buildDocx(m));
+});
+$('#expPrint').addEventListener('click', () => {
+  $('#printArea').innerHTML = manuscriptHTML(manuscript());
+  dE.close(); setTimeout(() => window.print(), 50);
+});
+function download(name, content, type) { downloadBlob(name, new Blob([content], { type: type + ';charset=utf-8' })); }
+function downloadBlob(name, blob) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name.replace(/[\\/:*?"<>|]/g, '_'); a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
+// ---------- 投稿檢查 ----------
+$('#btnCheck').addEventListener('click', () => {
+  const w = work(), s = state.settings, txt = workText(w), n = countAll(txt), items = [];
+  const add = (cls, msg) => items.push(`<li class="${cls}">${cls === 'y' ? '✓' : cls === 'n' ? '✕' : '!'} ${msg}</li>`);
+  add(w.title.trim() ? 'y' : 'n', w.title.trim() ? `標題：「${esc(w.title)}」` : '還沒有標題');
+  if (/[《》〈〉「」『』()（）【】\[\]"“”'‘’]/.test(w.title)) add('n', '標題不得加任何括號（書名號、篇名號、引號等）');
+  if (s.min || s.max) {
+    const ok = (!s.min || n >= s.min) && (!s.max || n <= s.max);
+    add(ok ? 'y' : 'n', `字數 ${n.toLocaleString()}（規定 ${s.min || 0}–${s.max || '不限'}）`);
+    const np = countNoPunct(txt);
+    if (ok && s.min && np < s.min) add('w', `不含標點只有 ${np.toLocaleString()} 字，低於 ${s.min}；簡章沒寫是否含標點，保險起見可再多寫一點`);
+  } else add('w', `字數 ${n.toLocaleString()}，尚未在設定填入規定上下限`);
+  const fwAlnum = (txt.match(/[Ａ-Ｚａ-ｚ０-９]/g) || []).length;
+  add(fwAlnum ? 'w' : 'y', fwAlnum ? `有 ${fwAlnum} 個全形英文或數字（簡章規定數字及英文用半形）` : '英文、數字都是半形');
+  const halfSpace = txt.split('\n').reduce((k, l) => k + (l.replace(/^[\s　]+/, '').match(/ /g) || []).length, 0);
+  if (halfSpace) add('w', `有 ${halfSpace} 個半形空格（簡章規定空格用全形；英文單字之間的空格可忽略）`);
+  const names = s.names.split(/[,，、\s]+/).filter(Boolean);
+  const hay = w.title + '\n' + w.chapters.map(c => c.title + '\n' + c.text).join('\n');
+  if (!names.length) add('w', '尚未在設定填入本名／筆名，無法檢查匿名');
+  else {
+    const found = names.filter(x => hay.includes(x));
+    add(found.length ? 'n' : 'y', found.length ? `稿件中出現可辨識身分的名字：${found.map(esc).join('、')}（多數文學獎採匿名評審）` : '稿件中沒有出現你的本名／筆名');
+  }
+  const halfPunct = (txt.match(/[一-鿿][,.;:!?]|[,.;:!?][一-鿿]/g) || []).length;
+  add(halfPunct ? 'w' : 'y', halfPunct ? `有 ${halfPunct} 處中文旁邊用了半形標點（, . ; : ! ?）` : '沒有中文配半形標點');
+  const noIndent = txt.split('\n').filter(l => l.trim() && !/^[　\s]/.test(l)).length;
+  add(noIndent ? 'w' : 'y', noIndent ? `有 ${noIndent} 段沒有段首縮排（匯出時可勾選自動補上）` : '每段都有段首縮排');
+  const ell = (txt.match(/\.{3,}|。。。|…(?!…)/g) || []).length;
+  add(ell ? 'w' : 'y', ell ? `有 ${ell} 處刪節號格式不標準（應為「……」兩個）` : '刪節號格式正確');
+  const dq = (txt.match(/[“”"]/g) || []).length;
+  if (dq) add('w', `有 ${dq} 個西式引號 “ ” "，台灣慣用「」『』`);
+  const emptyCh = w.chapters.filter(c => !c.text.trim()).length;
+  if (emptyCh && w.chapters.length > 1) add('w', `有 ${emptyCh} 個空白章節`);
+  if (w.chapters.filter(c => c.text.trim()).length > 1 && $('#expChap').value === 'num') add('y', '匯出時副標題會自動改成國字一、二、三');
+  add('w', '作品不得在任何網站、社群事先公開（頒獎前搜得到就算），請勿把正文貼到網路上');
+  add('w', '不得使用任何 AI 工具進行內容創作、潤飾或文句改寫（本工具沒有 AI 功能）');
+  add('w', `要交三個檔案：「${esc(w.title || '作品名稱')}.docx」、「${esc(w.title || '作品名稱')}.pdf」、「${esc(w.title || '作品名稱')}╴你的姓名╴入選授權書.pdf」（授權書要親筆或電子簽名後掃描）`);
+  add('w', '截稿：116 年 3 月 7 日（日）中午 12 點，用 Google 表單投稿，收到確認信後就不能再改');
+  $('#checkList').innerHTML = items.join('');
+  $('#dlgCheck').showModal();
+});
+$('#checkClose').addEventListener('click', () => $('#dlgCheck').close());
+
+// ---------- 專注 & 快捷鍵 ----------
+function toggleFocus(on) {
+  document.body.classList.toggle('focus', on ?? !document.body.classList.contains('focus'));
+  document.querySelector('.tabs [data-tab=text]').click(); autosize(); ed.focus();
+}
+$('#btnFocus').addEventListener('click', () => toggleFocus(true));
+$('#focusExit').addEventListener('click', () => toggleFocus(false));
+document.addEventListener('keydown', e => {
+  const mod = e.ctrlKey || e.metaKey;
+  if (mod && e.key === 's') { e.preventDefault(); snapshot('手動'); $('#saveState').textContent = '已存版本 ✓'; }
+  else if (mod && e.key === '.') { e.preventDefault(); toggleFocus(); }
+  else if (e.key === 'Escape' && document.body.classList.contains('focus')) toggleFocus(false);
+});
+window.addEventListener('resize', autosize);
+
+// ---------- 給分享模組用 ----------
+window.NW = {
+  work, save, markDirty,
+  shareData() {
+    const w = work(), chs = w.chapters.filter(c => c.text.trim());
+    return { title: w.title.trim(), chapters: chs.map((c, i) => ({ head: chs.length > 1 ? zhNum(i + 1) : '', paras: paragraphs(c.text, true) })) };
+  },
+  jumpTo(snippet) {
+    if (!snippet) return false;
+    const w = work();
+    for (const c of w.chapters) {
+      const at = c.text.indexOf(snippet);
+      if (at < 0) continue;
+      state.cur[w.id] = c.id; renderChapters(); renderEditor(); renderStats();
+      document.querySelector('.tabs [data-tab=text]').click();
+      ed.focus(); ed.setSelectionRange(at, at + snippet.length);
+      const ratio = at / Math.max(1, c.text.length);
+      const box = document.querySelector('section.center');
+      box.scrollTop = ed.offsetTop + ed.scrollHeight * ratio - box.clientHeight / 3;
+      return true;
+    }
+    return false;
+  }
+};
+
+// ---------- 啟動 ----------
+renderAll(); trackDaily(); autoDailySnapshot(); save();
+})();
+</script>
+<script type="module">
+import { connect, newShareId, firebaseConfig } from './fb.js';
+if (firebaseConfig.apiKey) document.getElementById('btnShare').hidden = false;
+const $ = s => document.querySelector(s);
+const NW = window.NW;
+let F = null, unsubC = null, comments = [], pushTimer = null, watching = null;
+const READ_URL = id => new URL('read.html?s=' + id, location.href).href;
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+async function fb() {
+  if (location.protocol === 'file:') return null;
+  try { F = F || await connect(); } catch { F = null; }
+  return F;
+}
+async function push() {
+  const w = NW.work(); if (!w.shareId || !F) return;
+  try { await F.fs.setDoc(F.fs.doc(F.db, 'shares', w.shareId), { owner: F.uid, ...NW.shareData(), updated: F.fs.serverTimestamp() }); }
+  catch (e) { console.warn('同步失敗', e); }
+}
+document.addEventListener('nw-saved', () => {
+  if (!NW.work().shareId) return;
+  clearTimeout(pushTimer); pushTimer = setTimeout(push, 2000);
+  if (watching !== NW.work().shareId) watch();
+});
+
+function renderShare() {
+  const w = NW.work(), b = $('#shareBody');
+  if (location.protocol === 'file:') {
+    b.innerHTML = '<div class="hint">分享功能要從網址打開才能用（GitHub Pages），直接開本機檔案不行。</div>'; return;
+  }
+  if (!F) { b.innerHTML = '<div class="hint">分享功能還沒設定好（fb.js 裡缺少 Firebase 設定），或目前無法連線。</div>'; return; }
+  if (!w.shareId) {
+    b.innerHTML = `<div class="hint">開啟後，「${esc(w.title || '這部作品')}」會即時同步到一個只有拿到連結的人才看得到的頁面，搜尋引擎找不到。朋友只能留意見，不能改你的正文。<br>停止分享後，連結就失效。</div>
+      <div class="btns" style="justify-content:flex-start"><button id="shareOn">開啟分享</button></div>`;
+    $('#shareOn').onclick = async () => { w.shareId = newShareId(); NW.save(); await push(); watch(); renderShare(); };
+  } else {
+    b.innerHTML = `<div class="hint">把這個連結傳給朋友（建議私訊，不要貼在公開的地方）：</div>
+      <input id="shareLink" readonly value="${esc(READ_URL(w.shareId))}">
+      <div class="btns" style="justify-content:flex-start"><button id="shareCopy">複製連結</button><button id="shareOpen">自己打開看看</button>
+      <button id="shareOff" style="margin-left:auto">停止分享</button></div>
+      <div class="hint">你每次存檔，朋友那邊幾秒內就會更新。</div>`;
+    $('#shareCopy').onclick = async () => { try { await navigator.clipboard.writeText(READ_URL(w.shareId)); $('#shareCopy').textContent = '已複製 ✓'; } catch { $('#shareLink').select(); } };
+    $('#shareOpen').onclick = () => window.open(READ_URL(w.shareId), '_blank');
+    $('#shareOff').onclick = async () => {
+      if (!confirm('停止分享？朋友的連結會失效，他們留下的意見也會一起刪除。')) return;
+      try {
+        for (const c of comments) await F.fs.deleteDoc(F.fs.doc(F.db, 'shares', w.shareId, 'comments', c.id));
+        await F.fs.deleteDoc(F.fs.doc(F.db, 'shares', w.shareId));
+      } catch (e) { alert('刪除失敗：' + e.message); return; }
+      w.shareId = ''; NW.save(); watch(); renderShare();
+    };
+  }
+}
+$('#btnShare').addEventListener('click', async () => { $('#shareBody').innerHTML = '<div class="hint">連線中…</div>'; $('#dlgShare').showModal(); await fb(); renderShare(); });
+$('#shareClose').addEventListener('click', () => $('#dlgShare').close());
+
+// 意見面板
+async function watch() {
+  if (unsubC) { unsubC(); unsubC = null; }
+  comments = []; renderCmts();
+  const id = NW.work().shareId; watching = id;
+  $('#btnCmts').hidden = !id;
+  if (!id || !await fb()) return;
+  unsubC = F.fs.onSnapshot(F.fs.collection(F.db, 'shares', id, 'comments'), snap => {
+    comments = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    comments.sort((a, b) => (a.para < 0) - (b.para < 0) || a.para - b.para || (a.t?.seconds || 0) - (b.t?.seconds || 0));
+    renderCmts();
+  }, () => {});
+}
+function renderCmts() {
+  const showDone = $('#showDone').checked, open = comments.filter(c => !c.done).length;
+  $('#btnCmts').textContent = open ? `意見 (${open})` : '意見';
+  const list = comments.filter(c => showDone || !c.done);
+  $('#cmtList').innerHTML = list.length ? list.map(c => `
+    <div class="cmt ${c.done ? 'done' : ''}" data-id="${esc(c.id)}">
+      ${c.para >= 0 ? `<div class="snip" data-snip="${esc(c.snippet)}">「${esc(c.snippet)}…」</div>` : '<div class="snip">整體意見</div>'}
+      <div><span class="who">${esc(c.name || '某人')}</span>：${esc(c.text)}</div>
+      <div class="acts"><button data-op="done">${c.done ? '取消已處理' : '已處理'}</button><button data-op="del">刪除</button></div>
+    </div>`).join('') : '<div class="hint" style="padding:10px 14px">還沒有意見。</div>';
+}
+$('#showDone').addEventListener('change', renderCmts);
+$('#btnCmts').addEventListener('click', () => { $('#cmtPanel').hidden = !$('#cmtPanel').hidden; });
+$('#cmtList').addEventListener('click', async e => {
+  const snip = e.target.closest('[data-snip]');
+  if (snip) { if (!NW.jumpTo(snip.dataset.snip)) alert('這段已經改過，找不到原本的句子了。'); return; }
+  const b = e.target.closest('button'); if (!b) return;
+  const id = b.closest('.cmt').dataset.id, c = comments.find(x => x.id === id), sid = NW.work().shareId;
+  try {
+    if (b.dataset.op === 'done') await F.fs.updateDoc(F.fs.doc(F.db, 'shares', sid, 'comments', id), { done: !c.done });
+    else if (confirm('刪除這則意見？')) await F.fs.deleteDoc(F.fs.doc(F.db, 'shares', sid, 'comments', id));
+  } catch (err) { alert(err.message); }
+});
+document.getElementById('workSel').addEventListener('change', () => setTimeout(watch, 0));
+watch();
+</script>
+</body>
+</html>
