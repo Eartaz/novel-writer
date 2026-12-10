@@ -111,6 +111,7 @@ dialog button{border:1px solid var(--line);color:var(--ink);padding:4px 10px}
   <button id="btnNewWork" title="新增作品">＋</button>
   <span class="spacer"></span>
   <span id="saveState">已儲存</span>
+  <button id="btnCloud">雲端備份</button>
   <button id="btnShare" hidden>分享</button>
   <button id="btnCmts" hidden>意見</button>
   <button id="btnCheck">檢查</button>
@@ -192,7 +193,7 @@ dialog button{border:1px solid var(--line);color:var(--ink);padding:4px 10px}
   <div class="row"><label>同步存到電腦</label>
     <button id="btnLinkFile">選擇一個檔案自動存</button><span class="hint" id="linkedName"></span>
   </div>
-  <div class="hint">所有內容只存在這台電腦的瀏覽器裡，不會上傳到任何地方。建議偶爾下載備份，或用「同步存到電腦」讓它每次儲存時也寫一份到你的資料夾。</div>
+  <div class="hint">沒登入「雲端備份」時，內容只存在這台電腦的瀏覽器裡。建議登入雲端備份；也可以偶爾下載一份備份檔。</div>
   <div class="btns">
     <button id="btnDelWork" style="margin-right:auto;color:var(--accent)">刪除這部作品</button>
     <button class="primary" id="btnSettingsOk">完成</button>
@@ -219,9 +220,12 @@ dialog button{border:1px solid var(--line);color:var(--ink);padding:4px 10px}
 <!-- 版本 -->
 <dialog id="dlgSnap">
   <h2>版本紀錄</h2>
-  <div class="hint">每天第一次開啟會自動存一個版本；也可以按 Ctrl+S 手動存。最多保留 30 個。</div>
+  <div class="hint">每天第一次開啟會自動存一個版本，也可以按 Ctrl+S 手動存。登入雲端備份後，寫作時每 30 分鐘還會自動存一個雲端版本。</div>
   <div class="btns" style="justify-content:flex-start"><button class="primary" id="btnSnapNow">現在存一個版本</button></div>
-  <div id="snapList" style="max-height:50vh;overflow:auto;margin-top:10px"></div>
+  <div class="hint" style="margin-top:12px">這台電腦上的版本</div>
+  <div id="snapList" style="max-height:30vh;overflow:auto;margin-top:4px"></div>
+  <div class="hint" style="margin-top:14px">雲端版本</div>
+  <div id="cloudVerList" style="max-height:30vh;overflow:auto;margin-top:4px"></div>
   <div class="btns"><button id="snapClose">關閉</button></div>
 </dialog>
 
@@ -231,6 +235,13 @@ dialog button{border:1px solid var(--line);color:var(--ink);padding:4px 10px}
   <ul class="checks" id="checkList"></ul>
   <div class="hint">依第五十五屆鳳凰樹文學獎徵文辦法（現代小說組）。送出前請再對一次官方簡章。</div>
   <div class="btns"><button id="checkClose">關閉</button></div>
+</dialog>
+
+<!-- 雲端備份 -->
+<dialog id="dlgCloud">
+  <h2>雲端備份</h2>
+  <div id="cloudBody"></div>
+  <div class="btns"><button id="cloudClose">關閉</button></div>
 </dialog>
 
 <!-- 分享 -->
@@ -309,6 +320,7 @@ function snapshot(label) {
     chapters: JSON.parse(JSON.stringify(w.chapters)), count: countAll(workText(w)) });
   w.snapshots = w.snapshots.slice(0, 30);
   save();
+  document.dispatchEvent(new CustomEvent('nw-snapshot', { detail: { work: w, label } }));
 }
 function autoDailySnapshot() {
   const w = work();
@@ -486,6 +498,7 @@ $('#btnDelWork').addEventListener('click', () => {
   const w = work();
   if (!confirm(`確定要刪除整部作品「${w.title || '未命名'}」？這無法復原（建議先下載備份）。`)) return;
   state.works = state.works.filter(x => x !== w);
+  (state.deletedWorks ||= []).push(w.id);
   if (!state.works.length) state.works.push(newWork());
   state.current = state.works[0].id; dS.close(); renderAll(); save();
 });
@@ -529,15 +542,19 @@ $('#snapClose').addEventListener('click', () => dSn.close());
 $('#snapList').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   const w = work(), s = w.snapshots[+b.dataset.i];
-  if (b.dataset.op === 'view') {
-    const win = window.open('', '_blank');
-    win.document.write(`<meta charset="utf-8"><title>版本預覽</title><body style="max-width:720px;margin:40px auto;font-family:serif;line-height:2;white-space:pre-wrap;font-size:17px"><h2 style="text-align:center">${esc(s.title)}</h2>${s.chapters.map(c => (c.title ? `<h3>${esc(c.title)}</h3>` : '') + esc(c.text)).join('\n\n')}</body>`);
-  } else if (confirm('還原到這個版本？目前內容會先自動存成一個版本。')) {
-    snapshot('還原前');
-    w.chapters = JSON.parse(JSON.stringify(s.chapters)); w.title = s.title; state.cur[w.id] = w.chapters[0].id;
-    dSn.close(); renderAll(); markDirty();
-  }
+  if (b.dataset.op === 'view') previewVersion(s);
+  else if (confirm('還原到這個版本？目前內容會先自動存成一個版本。')) restoreVersion(s);
 });
+function previewVersion(s) {
+  const win = window.open('', '_blank');
+  win.document.write(`<meta charset="utf-8"><title>版本預覽</title><body style="max-width:720px;margin:40px auto;font-family:serif;line-height:2;white-space:pre-wrap;font-size:17px"><h2 style="text-align:center">${esc(s.title)}</h2>${s.chapters.map(c => (c.title ? `<h3>${esc(c.title)}</h3>` : '') + esc(c.text)).join('\n\n')}</body>`);
+}
+function restoreVersion(s) {
+  const w = work();
+  snapshot('還原前');
+  w.chapters = JSON.parse(JSON.stringify(s.chapters)); w.title = s.title; state.cur[w.id] = w.chapters[0].id;
+  dSn.close(); renderAll(); markDirty();
+}
 
 // ---------- 匯出 ----------
 const dE = $('#dlgExport');
@@ -712,7 +729,16 @@ window.addEventListener('resize', autosize);
 
 // ---------- 給分享模組用 ----------
 window.NW = {
-  work, save, markDirty,
+  work, save, markDirty, newWork,
+  state: () => state,
+  saveQuiet() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {} },
+  refresh(id) {
+    if (id && id !== state.current) { renderWorks(); renderChapters(); renderStats(); }
+    else renderAll();
+    NW.saveQuiet();
+  },
+  preview: s => previewVersion(s),
+  restore: s => restoreVersion(s),
   shareData() {
     const w = work(), chs = w.chapters.filter(c => c.text.trim());
     return { title: w.title.trim(), chapters: chs.map((c, i) => ({ head: chs.length > 1 ? zhNum(i + 1) : '', paras: paragraphs(c.text, true) })) };
@@ -834,5 +860,6 @@ $('#cmtList').addEventListener('click', async e => {
 document.getElementById('workSel').addEventListener('change', () => setTimeout(watch, 0));
 watch();
 </script>
+<script type="module" src="cloud.js"></script>
 </body>
 </html>
