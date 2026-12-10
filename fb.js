@@ -1,5 +1,4 @@
-// Firebase 設定：在 Firebase 主控台「專案設定 → 你的應用程式」複製過來貼上。
-// 這些值本來就會出現在網頁裡，不是密碼；真正的保護是 firestore.rules。
+// Firebase 設定。這些值本來就會出現在網頁裡，不是密碼；真正的保護是 firestore.rules。
 export const firebaseConfig = {
   apiKey: "AIzaSyCthIsOpNGQIdHoyZvY29pFZlGlEzQGYz8",
   authDomain: "novel-writer-1551e.firebaseapp.com",
@@ -12,7 +11,7 @@ export const firebaseConfig = {
 const V = '11.0.2';
 let cache = null;
 
-// 回傳 { fs, db, auth, uid } ；尚未設定時回傳 null
+// 回傳 { fs, au, db, auth, uid（目前使用者）}；尚未設定時回傳 null
 export async function connect() {
   if (!firebaseConfig.apiKey || !firebaseConfig.projectId) return null;
   if (cache) return cache;
@@ -23,13 +22,41 @@ export async function connect() {
     const app = initializeApp(firebaseConfig);
     const auth = au.getAuth(app);
     await au.setPersistence(auth, au.browserLocalPersistence);
-    const user = auth.currentUser || await new Promise(res => {
-      const off = au.onAuthStateChanged(auth, u => { if (u) { off(); res(u); } });
-      au.signInAnonymously(auth).catch(() => {});
-    });
-    return { fs, db: fs.getFirestore(app), auth, uid: user.uid };
+    await auth.authStateReady();                       // 先等上次的登入狀態載入，避免蓋掉
+    if (!auth.currentUser) await au.signInAnonymously(auth);
+    return {
+      fs, au, auth, db: fs.getFirestore(app),
+      get uid() { return auth.currentUser?.uid; },
+      get user() { return auth.currentUser; },
+    };
   })();
   try { return await cache; } catch (e) { cache = null; throw e; }
+}
+
+// 用 Google 登入。若目前是匿名身分，會「升級」成 Google 帳號（同一個 uid，原本的分享照樣屬於你）。
+export async function signInGoogle() {
+  const F = await connect();
+  const { au, auth } = F;
+  const provider = new au.GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: 'select_account' });
+  const cur = auth.currentUser;
+  if (cur && cur.isAnonymous) {
+    try { await au.linkWithPopup(cur, provider); return { linked: true }; }
+    catch (e) {
+      if (e.code !== 'auth/credential-already-in-use') throw e;
+      const cred = au.GoogleAuthProvider.credentialFromError(e);
+      await au.signInWithCredential(auth, cred);       // 這個 Google 帳號以前登入過（例如在別台電腦）
+      return { linked: false };
+    }
+  }
+  await au.signInWithPopup(auth, provider);
+  return { linked: false };
+}
+
+export async function signOutGoogle() {
+  const F = await connect();
+  await F.au.signOut(F.auth);
+  await F.au.signInAnonymously(F.auth);
 }
 
 export function newShareId() {
