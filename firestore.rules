@@ -2,6 +2,11 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    // 雲端備份：每個人只能讀寫自己的資料
+    match /users/{uid}/{document=**} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+
     // 分享出去的稿子：知道連結的人才讀得到（不能列出全部）；只有作者能改
     match /shares/{id} {
       allow get: if true;
